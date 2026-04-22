@@ -1,0 +1,88 @@
+Analysis of the IEEE Paper Dataset
+What the Paper Has
+AssetDetailsUsable for You?234 real privacy policiesFrom Luxembourg fund industry✅ Yes19,847 annotated sentencesManually labeled by 4 annotators✅ Yes56 metadata typesGDPR-specific categories⚠️ Partial80/20 split186 train / 48 test policies✅ Already splitInterrater κ = 0.87High quality annotations✅ Trustworthy
+
+The Problem — Label Mismatch
+Your model predicts:
+COMPLIANT / LOW / MEDIUM / HIGH / CRITICAL
+The paper's dataset labels sentences as:
+CONTROLLER.IDENTITY / LEGAL BASIS.CONSENT / DATA SUBJECT RIGHT.ACCESS ... (56 types)
+These are completely different label spaces. The paper checks what's present, your model checks how severe the gap is.
+
+How to Bridge the Gap
+You can map the paper's metadata into your severity labels using compliance logic:
+python# Mapping paper's metadata violations → your severity labels
+
+METADATA_TO_SEVERITY = {
+    # CRITICAL — mandatory, always required (C1, C2, C5, C20, C21)
+    "CONTROLLER.IDENTITY":          "CRITICAL",
+    "CONTROLLER.CONTACT":           "CRITICAL",
+    "DATA_SUBJECT_RIGHT.ACCESS":    "CRITICAL",
+    "DATA_SUBJECT_RIGHT.COMPLAINT": "CRITICAL",
+    "PROCESSING_PURPOSES":          "CRITICAL",
+    "PD_TIME_STORED":               "CRITICAL",
+
+    # HIGH — conditional but serious
+    "LEGAL_BASIS.CONSENT":               "HIGH",
+    "DATA_SUBJECT_RIGHT.WITHDRAW_CONSENT":"HIGH",
+    "TRANSFER_OUTSIDE_EUROPE":           "HIGH",
+    "DATA_SUBJECT_RIGHT.ERASURE":        "HIGH",
+
+    # MEDIUM — conditional requirements
+    "LEGAL_BASIS.CONTRACT":         "MEDIUM",
+    "DATA_SUBJECT_RIGHT.PORTABILITY":"MEDIUM",
+    "PD_ORIGIN.INDIRECT":           "MEDIUM",
+    "RECIPIENTS":                   "MEDIUM",
+
+    # LOW — warnings, partial identifications
+    "PD_CATEGORY":                  "LOW",
+    "PD_SECURITY":                  "LOW",
+    "AUTO_DECISION_MAKING":         "LOW",
+    "CHILDREN":                     "LOW",
+
+    # COMPLIANT — metadata present and complete
+    "IDENTIFIED_AND_COMPLETE":      "COMPLIANT"
+}
+
+Practical Steps to Use This Dataset
+Step 1 — Get the dataset
+The paper says their dataset and glossary are publicly available:
+https://tinyurl.com/t3h8e75z
+Check this link — the 234 annotated privacy policies may be downloadable.
+Step 2 — Convert annotations to your features
+pythondef policy_to_features(policy_annotations: dict) -> dict:
+    """
+    Convert CompAI paper annotations into your 13 ML features
+    """
+    return {
+        "risk_weight":          get_risk_weight(policy_annotations),
+        "nlp_confidence":       policy_annotations.get("similarity_score", 0.0),
+        "answer_score":         policy_annotations.get("ml_confidence", 0.0),
+        "negation_detected":    policy_annotations.get("has_negation", 0),
+        "evidence_count":       count_identified_metadata(policy_annotations),
+        "days_since_last_audit": 0,  # not in paper, use default
+        "previous_severity":    0,   # not in paper, use default
+        "org_flag_sdf":         0,
+        "org_flag_cross_border": policy_annotations.get("transfer_outside_eu", 0),
+        "framework":            1,   # GDPR = 1
+        "industry_type":        2,   # Fund industry = 2
+        "company_size":         0,   # unknown
+        "section_encoded":      encode_section(policy_annotations)
+    }
+Step 3 — Use 48 test policies as real-world validation
+python# After converting annotations:
+real_test_df = convert_paper_annotations_to_features("test_48_policies/")
+
+real_predictions = model.predict(real_test_df[FEATURE_COLS])
+real_f1 = f1_score(real_test_df['severity'], real_predictions, average='weighted')
+
+print(f"Synthetic test F1:   0.9825  ← what you have now")
+print(f"Real-world test F1:  {real_f1:.4f}  ← what actually matters")
+
+What to Expect
+ScenarioLikely Real F1Mapping works well0.75 – 0.85Mapping has gaps0.60 – 0.75Your synthetic rules match GDPR logicCloser to 0.85
+A real-world F1 of 0.75+ from a 0.9825 synthetic score is actually a great outcome — it means your synthetic rules captured real GDPR patterns.
+
+Bottom Line
+✅ Yes, you can use this paper's dataset — but you need to write a mapping layer converting their 56 metadata violation types into your 5 severity classes. The dataset is high quality (real policies, expert-annotated), which makes it ideal for validating your model beyond synthetic data.
+Check the public annex link in the paper first — if the 234 policies are downloadable, this becomes straightforward.

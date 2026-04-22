@@ -1,0 +1,27 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Env files
+.env
+
+# ML / Data
+mlruns/
+catboost_info/
+*.db
+*.parquet
+*.jsonl
+
+# Logs
+*.log
+
+# Binaries
+*.exe
+
+# Node
+node_modules/
+
+# OS
+.DS_Store
